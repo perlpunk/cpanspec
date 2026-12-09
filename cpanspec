@@ -588,6 +588,10 @@ sub get_description {
     my $title  = shift || 'DESCRIPTION';
     my $parser = Pod::POM->new;
 
+    # Pod::POM needs at least two blank lines at the start of a pod file
+    # if there is no `=pod` marker. Otherwise it will skip the first
+    # =head for example
+    $cont = "\n\n$cont";
     # extract pod; the file may contain no pod, that's ok
     my $pom = $parser->parse_text($cont);
 
@@ -620,6 +624,10 @@ sub get_summary {
     my ($summary, $cont, $mod) = @_;
     my $parser = Pod::POM->new;
 
+    # Pod::POM needs at least two blank lines at the start of a pod file
+    # if there is no `=pod` marker. Otherwise it will skip the first
+    # =head for example
+    $cont = "\n\n$cont";
     # extract pod; the file may contain no pod, that's ok
     my $pom = $parser->parse_text($cont);
 
