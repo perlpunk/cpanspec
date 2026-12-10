@@ -215,6 +215,8 @@ use CPAN::Meta::YAML;
 use Getopt::Long;
 use Pod::POM;
 use Pod::Text;
+use CPAN::Changes;
+use Text::Wrap qw(wrap);
 use PodViewSpec;
 use Pod::Usage;
 use File::Basename;
@@ -1168,6 +1170,17 @@ for my $ofile (@args) {
     filter_provides($name) if @filter_provides;
 
     my $specfile = "$prefix$name.spec";
+    my $old_version;
+    {
+        open my $fh, '<', $specfile or die $!;
+        local $/;
+        my $oldspec = <$fh>;
+        close $fh;
+        # %define cpan_version 9.54
+        if ($oldspec =~ m/^%define cpan_version (\S+)/m) {
+            $old_version = $1;
+        }
+    }
     verbose "Writing $specfile...";
 
     my $spec;
@@ -1817,22 +1830,31 @@ END
                 }
                 $diff_changes = diff_changes($old_changes, $changes) if $old_changes;
                 unless ($diff_changes) {
-                    my $info = "Could not generate diff from '$changesfile', using `diff`";
-                    say "CHECK: $info";
                     my ($ofh, $old_changes_file) = File::Temp::tempfile;
                     my ($nfh, $new_changes_file) = File::Temp::tempfile;
                     binmode $_, ':encoding(UTF-8)' for $ofh, $nfh;
                     print $ofh $old_changes;
                     print $nfh $changes;
-                    my $diff_output = qx{diff -u $old_changes_file $new_changes_file};
+                    my $cpan_changes;
+                    if ($old_version) {
+                        $cpan_changes = changes_after($new_changes_file, $old_version);
+                    }
+                    my $info;
+                    my $diff_output;
+                    if ($cpan_changes) {
+                        $info = "Could not generate diff from '$changesfile', using `CPAN::Changes`";
+                        $cpan_changes =~ s/^/  /gm;
+                        $diff_output = $cpan_changes;
+                    }
+                    else {
+                        $info = "Could not generate diff from '$changesfile', using `diff` for manual check";
+                        $diff_output = qx{diff -u $old_changes_file $new_changes_file};
+                        $diff_changes = "+++ PLEASE CHECK +++\n$info";
+                    }
+                    say "CHECK: $info";
                     close $ofh;
                     close $nfh;
-                    $diff_changes = <<"EOM";
-+++ PLEASE CHECK +++
-$info
-
-$diff_output
-EOM
+                    $diff_changes .= $diff_output;
                 }
                 if ($diff_changes =~ m/(\bCVE\b)|(?i:\bSECURITY\b)/) {
                     say "CHECK: Possibly security relevant changes";
@@ -1859,6 +1881,74 @@ EOM
         close($tfh);
     }
 }
+}
+
+
+sub _norm_ver {
+    my ($v) = @_;
+    return '' unless defined $v;
+    $v =~ s/^v//;    # Normalize 'v1.2.3' and '1.2.3'
+    return eval { version->parse($v) } || $v;
+}
+
+sub changes_after {
+    my ($file, $old_version) = @_;
+    verbose("Using CPAN::Changes to parse changes file (versions after $old_version)");
+
+    my $changes  = CPAN::Changes->load($file);
+    my @releases = $changes->releases;
+    return '' unless @releases;
+
+    # Ensure @releases is ordered oldest -> newest regardless of file order
+    if (@releases > 1) {
+        my $first = _norm_ver( $releases[0]->version );
+        my $last  = _norm_ver( $releases[-1]->version );
+        if ( eval { $first > $last } ) {
+            @releases = reverse @releases;
+        }
+    }
+
+    # Locate the given old version
+    my $target = _norm_ver($old_version);
+    my ($index)  = grep { _norm_ver( $releases[$_]->version ) eq $target } 0 .. $#releases;
+    return '' unless defined $index;
+
+    # Slice all releases after $old_version and reverse to output newest-first
+    my @newer = reverse @releases[ $index + 1 .. $#releases ];
+    return '' unless @newer;
+
+    local $Text::Wrap::columns = 75;
+    local $Text::Wrap::huge    = 'overflow';
+
+    my @release_blocks;
+
+    for my $rel (@newer) {
+        my @lines;
+
+        my $header = $rel->version;
+        $header .= ' ' . $rel->date if length $rel->date;
+        $header .= ' ' . $rel->note if length $rel->note;
+        push @lines, $header;
+
+        my $groups = $rel->changes;
+        for my $group ($rel->groups) {
+            my $entries = $groups->{$group} || [];
+            next unless @$entries;
+
+            # Keep group headers indented under the release
+            if (length $group) {
+                push @lines, "  [$group]";
+            }
+
+            for my $entry (@$entries) {
+                # Indent first line by 2 spaces ("  - ") and wrapped lines by 4 spaces
+                push @lines, wrap '  - ', '    ', $entry;
+            }
+        }
+
+        push @release_blocks, join "\n", @lines;
+    }
+    return join "\n\n", @release_blocks;
 }
 
 sub process_patches {

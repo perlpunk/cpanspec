@@ -19,7 +19,7 @@ jobs:
 
         cpanm -n Archive::Zip Pod::POM Parse::CPAN::Packages
         Text::Autoformat YAML::XS LWP::UserAgent
-        Algorithm::Diff
+        Algorithm::Diff CPAN::Changes
     - name: test
       run: perl -c cpanspec
 
@@ -32,6 +32,6 @@ jobs:
 
         sudo cpanm -n Archive::Zip Pod::POM Parse::CPAN::Packages
         Text::Autoformat YAML::XS LWP::UserAgent
-        Algorithm::Diff
+        Algorithm::Diff CPAN::Changes
     - name: test
       run: perl -c cpanspec
