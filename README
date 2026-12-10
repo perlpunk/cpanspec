@@ -16,6 +16,7 @@ Requires:
 * perl(Pod::POM)
 * perl(Text::Autoformat)
 * perl(YAML::XS)
+* perl(CPAN::Changes)
 * obs-service-format_spec_file
 
 EXAMPLE USE:

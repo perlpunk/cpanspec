@@ -25,6 +25,7 @@ WriteMakefile
                            'File::Basename' => 0,
                            'Archive::Tar' => 0,
                            'IO::Uncompress::Bunzip2' => 0
+                           'CPAN::Changes' => 0
                          }
         )
 ;
