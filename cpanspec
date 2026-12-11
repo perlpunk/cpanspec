@@ -2078,7 +2078,7 @@ sub parse_provides {
             # https://metacpan.org/pod/CPAN::Meta::Spec#no_index
             if (my $dirs = $no_index->{directory}) {
                 for my $dir (@$dirs) {
-                    next TEST if $file =~ m/^\Q$dir/;
+                    next TEST if (dirname $file) =~ m/^\Q$dir/;
                 }
             }
         }
