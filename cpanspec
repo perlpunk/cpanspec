@@ -1861,6 +1861,12 @@ END
                 }
                 if ($diff_changes =~ m/(\bCVE\b)|(?i:\bSECURITY\b)/) {
                     say "CHECK: Possibly security relevant changes";
+                    if (my @cves = $diff_changes =~ m/(CVE-[\d-]+)/g) {
+                        my $bugzilla = 'https://bugzilla.opensuse.org/show_bug.cgi?id=';
+                        my $nist = 'https://nvd.nist.gov/vuln/detail/';
+                        my $cveorg = 'https://www.cve.org/CVERecord?id=';
+                        say "CHECK: mentioned $_, search [bugzilla]($bugzilla$_), [nvd.nist.giv]($nist$_), [cve.org]($cveorg$_)" for @cves;
+                    }
                 }
                 $cltxt .= $diff_changes;
             }
